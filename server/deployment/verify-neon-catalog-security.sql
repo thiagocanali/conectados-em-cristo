@@ -21,4 +21,11 @@ SELECT
   NOT has_table_privilege('cec_catalog_reader', 'public.communities', 'UPDATE') AS reader_cannot_update,
   NOT has_table_privilege('cec_catalog_reader', 'public.communities', 'DELETE') AS reader_cannot_delete,
   NOT has_column_privilege('cec_catalog_reader', 'public.communities', 'created_at', 'SELECT') AS reader_cannot_read_private_column,
-  NOT has_column_privilege('cec_catalog_reader', 'public.communities', 'updated_at', 'SELECT') AS reader_cannot_read_updated_at;
+  NOT has_column_privilege('cec_catalog_reader', 'public.communities', 'updated_at', 'SELECT') AS reader_cannot_read_updated_at,
+  NOT has_table_privilege('PUBLIC', 'public.communities', 'SELECT') AS public_cannot_read_catalog,
+  (SELECT bool_and(NOT has_column_privilege('PUBLIC', 'public.communities', col, 'SELECT'))
+   FROM unnest(ARRAY['id','slug','name','category','description','rules_summary',
+                     'status','catalog_visibility','join_mode','created_at','updated_at']) AS col
+  ) AS public_cannot_read_any_column,
+  NOT has_table_privilege('cec_catalog_reader', 'public.communities', 'TRUNCATE') AS reader_cannot_truncate,
+  NOT has_table_privilege('cec_catalog_reader', 'public.communities', 'REFERENCES') AS reader_cannot_reference;
