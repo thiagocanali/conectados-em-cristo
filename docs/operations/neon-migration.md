@@ -102,3 +102,9 @@ Canonical baseline script for future disposable branches: `server/deployment/rec
 - Isolated Neon child branch baseline and RLS tests succeeded. Default Neon branch remains untouched, verified separately.
 - PR #83 latest HEAD at checkpoint: `ce9b6a759ae636b5bb15bb58520e33955b842444`; mergeable=true. GitHub returned no check-runs for this exact SHA yet, so current CI is pending/unavailable, not passed.
 - Remaining external gate: provision a dedicated Neon LOGIN role and store its credential as a branch-scoped Vercel secret. Never configure the app with `conectados_owner` (BYPASSRLS). No connection string/password is committed or printed.
+
+### Disposable PostgreSQL catalog security regression
+
+The database suite runs the deployment SQL and its read-only verifier on disposable PostgreSQL 17. The fixture removes legacy table/column ACLs for the catalog reader and PUBLIC, verifies that an unexpected permissive read policy blocks deployment, and checks the rollback of all temporary roles and grants. A non-owner session identity reads the listed active catalog and is denied writes and timestamp access. The CI database job runs the suite twice to catch residual state.
+
+This test exercises the repository SQL and PostgreSQL grants. Selecting the real runtime login and validating its connection, identity provider and effective permissions remain separate rollout gates.

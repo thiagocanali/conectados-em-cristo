@@ -16,21 +16,38 @@ BEGIN
     SELECT 1 FROM pg_roles
     WHERE rolname = 'cec_catalog_reader'
       AND NOT rolcanlogin AND NOT rolsuper AND NOT rolcreatedb
-      AND NOT rolcreaterole AND NOT rolinherit AND NOT rolbypassrls
+      AND NOT rolcreaterole AND NOT rolinherit AND NOT rolbypassrls AND NOT rolreplication
   ) THEN
     RAISE EXCEPTION 'Unsafe cec_catalog_reader role configuration';
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_auth_members WHERE member = 'cec_catalog_reader'::regrole
+  ) OR EXISTS (
+    SELECT 1 FROM pg_class
+    WHERE oid = 'public.communities'::regclass AND relowner = 'cec_catalog_reader'::regrole
+  ) THEN
+    RAISE EXCEPTION 'Catalog reader must neither belong to other roles nor own communities';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_policy
+    WHERE polrelid = 'public.communities'::regclass
+      AND polname <> 'communities_catalog_read'
+      AND polpermissive AND polcmd IN ('*', 'r')
+      AND (0::oid = ANY(polroles) OR 'cec_catalog_reader'::regrole::oid = ANY(polroles))
+  ) THEN
+    RAISE EXCEPTION 'Unexpected permissive catalog reader policy';
+  END IF;
 END $$;
 
--- Table grants alone do not revoke column-level SELECT inherited from earlier rollouts.
--- Fail closed if PUBLIC still has table or column privileges: never rewrite
--- unrelated existing roles' grants without an independently reviewed migration.
+-- Remove both table and column grants previously assigned to PUBLIC or the reader.
+-- The migration leaves other roles' ACLs intact.
 REVOKE ALL ON TABLE public.communities FROM PUBLIC;
-REVOKE SELECT (id, slug, name, category, description, rules_summary, status,
+REVOKE ALL PRIVILEGES (id, slug, name, category, description, rules_summary, status,
   catalog_visibility, join_mode, created_at, updated_at)
   ON TABLE public.communities FROM PUBLIC;
 REVOKE ALL ON TABLE public.communities FROM cec_catalog_reader;
-REVOKE SELECT (id, slug, name, category, description, rules_summary, status,
+REVOKE ALL PRIVILEGES (id, slug, name, category, description, rules_summary, status,
   catalog_visibility, join_mode, created_at, updated_at)
   ON TABLE public.communities FROM cec_catalog_reader;
 
