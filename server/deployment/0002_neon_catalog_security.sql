@@ -22,8 +22,18 @@ BEGIN
   END IF;
 END $$;
 
+-- Table grants alone do not revoke column-level SELECT inherited from earlier rollouts.
+-- Fail closed if PUBLIC still has table or column privileges: never rewrite
+-- unrelated existing roles' grants without an independently reviewed migration.
 REVOKE ALL ON TABLE public.communities FROM PUBLIC;
+REVOKE SELECT (id, slug, name, category, description, rules_summary, status,
+  catalog_visibility, join_mode, created_at, updated_at)
+  ON TABLE public.communities FROM PUBLIC;
 REVOKE ALL ON TABLE public.communities FROM cec_catalog_reader;
+REVOKE SELECT (id, slug, name, category, description, rules_summary, status,
+  catalog_visibility, join_mode, created_at, updated_at)
+  ON TABLE public.communities FROM cec_catalog_reader;
+
 GRANT USAGE ON SCHEMA public TO cec_catalog_reader;
 GRANT SELECT (id, slug, name, category, description, rules_summary, join_mode, status, catalog_visibility)
   ON public.communities TO cec_catalog_reader;
