@@ -2,7 +2,8 @@
 -- read-only SQL session. All booleans should be true.
 SELECT
   EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cec_catalog_reader'
-          AND NOT rolcanlogin AND NOT rolbypassrls) AS reader_is_nonlogin_and_nonbypass,
+          AND NOT rolcanlogin AND NOT rolsuper AND NOT rolcreatedb
+          AND NOT rolcreaterole AND NOT rolinherit AND NOT rolbypassrls) AS reader_is_nonlogin_and_nonbypass,
   (SELECT relrowsecurity AND relforcerowsecurity
    FROM pg_class WHERE oid = 'public.communities'::regclass) AS rls_enabled_and_forced,
   EXISTS (SELECT 1 FROM pg_policies
@@ -18,4 +19,6 @@ SELECT
    ]) AS permitted(column_name)) AS reader_can_select_catalog_columns,
   NOT has_table_privilege('cec_catalog_reader', 'public.communities', 'INSERT') AS reader_cannot_insert,
   NOT has_table_privilege('cec_catalog_reader', 'public.communities', 'UPDATE') AS reader_cannot_update,
-  NOT has_table_privilege('cec_catalog_reader', 'public.communities', 'DELETE') AS reader_cannot_delete;
+  NOT has_table_privilege('cec_catalog_reader', 'public.communities', 'DELETE') AS reader_cannot_delete,
+  NOT has_column_privilege('cec_catalog_reader', 'public.communities', 'created_at', 'SELECT') AS reader_cannot_read_private_column,
+  NOT has_column_privilege('cec_catalog_reader', 'public.communities', 'updated_at', 'SELECT') AS reader_cannot_read_updated_at;
