@@ -1,14 +1,29 @@
--- Neon runtime catalog permissions; apply after 0001_create_communities.
--- NOLOGIN role prevents direct password-based use. Grant membership only to a
--- dedicated login role after secure provisioning, never to the schema owner.
+-- Neon catalog hardening; apply only after the 0001 baseline is verified.
+-- Run in an authorized isolated environment first. This file does not perform a cutover.
+BEGIN;
+
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cec_catalog_reader') THEN
-    CREATE ROLE cec_catalog_reader NOLOGIN NOBYPASSRLS;
+    CREATE ROLE cec_catalog_reader NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+  END IF;
+END $$;
+
+-- Never silently trust a pre-existing role that happens to have the expected name.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_roles
+    WHERE rolname = 'cec_catalog_reader'
+      AND NOT rolcanlogin AND NOT rolsuper AND NOT rolcreatedb
+      AND NOT rolcreaterole AND NOT rolinherit AND NOT rolbypassrls
+  ) THEN
+    RAISE EXCEPTION 'Unsafe cec_catalog_reader role configuration';
   END IF;
 END $$;
 
 REVOKE ALL ON TABLE public.communities FROM PUBLIC;
+REVOKE ALL ON TABLE public.communities FROM cec_catalog_reader;
 GRANT USAGE ON SCHEMA public TO cec_catalog_reader;
 GRANT SELECT (id, slug, name, category, description, rules_summary, join_mode, status, catalog_visibility)
   ON public.communities TO cec_catalog_reader;
@@ -18,3 +33,5 @@ DROP POLICY IF EXISTS communities_catalog_read ON public.communities;
 CREATE POLICY communities_catalog_read ON public.communities
   FOR SELECT TO cec_catalog_reader
   USING (status = 'active' AND catalog_visibility = 'listed');
+
+COMMIT;
