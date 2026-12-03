@@ -30,6 +30,10 @@ The database schema was provisioned via the Neon SQL API. Its versioned migratio
 
 After the reviewed security script is applied, run `server/deployment/verify-neon-catalog-security.sql` as an administrative read-only query. All returned booleans must be true. This verifies role attributes, forced RLS, the catalog SELECT policy, and absence of write privileges. Separately test that a dedicated non-owner login can read listed communities but cannot access draft/unlisted rows or perform writes; a role grant audit alone does not prove end-to-end row isolation.
 
+If the administrative check reports a legacy reader with `INHERIT`, inspect its attributes and memberships before making any change. On the explicitly authorized staging branch, the administrator can reconcile that attribute with `ALTER ROLE cec_catalog_reader NOINHERIT` after confirming the role has no parent memberships. Use the administrative verifier again. The hardening script continues to reject pre-existing roles with unsafe attributes.
+
+Run `psql -X -v ON_ERROR_STOP=1 -f server/deployment/verify-neon-catalog-runtime.sql` with the application's staging credentials supplied through the approved secret store. Open the connection as that login directly. The check rejects the owner, role switching, inactive RLS, extra grants and visible rows outside the public policy. Use synthetic active/listed, active/unlisted and draft/listed fixtures to give the visibility result positive and negative controls. The count alone can be zero on an empty staging catalog. No writes or data values are returned by this verifier.
+
 **CI evidence:** PR #83 commit `b3a70455` passed all six GitHub Actions checks. Later commits require their own checks before they can be marked validated.
 
 ## Bootstrap migration safety

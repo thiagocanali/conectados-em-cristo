@@ -105,6 +105,8 @@ test('Neon catalog deployment restricts a non-owner reader and removes legacy co
   await withIdentityTransaction(async client => {
     const sql = await readFile(new URL('../deployment/0002_neon_catalog_security.sql', import.meta.url), 'utf8')
     const verify = await readFile(new URL('../deployment/verify-neon-catalog-security.sql', import.meta.url), 'utf8')
+    const runtime = (await readFile(new URL('../deployment/verify-neon-catalog-runtime.sql', import.meta.url), 'utf8'))
+      .replace(/^(?:BEGIN READ ONLY|COMMIT);\r?$/gm, '')
     const migrationBody = sql.replace(/^(?:BEGIN|COMMIT);\r?$/gm, '')
 
     await client.query('CREATE ROLE cec_catalog_reader NOLOGIN NOINHERIT')
@@ -124,7 +126,16 @@ test('Neon catalog deployment restricts a non-owner reader and removes legacy co
     const audit = (await client.query(verify)).rows[0]
     assert.deepEqual(Object.entries(audit).filter(([, result]) => result !== true), [])
 
+    await expectSqlError(client, runtime, 'P0001')
+    await client.query('GRANT SELECT (created_at) ON communities TO cec_catalog_probe')
     await client.query('SET SESSION AUTHORIZATION cec_catalog_probe')
+    await expectSqlError(client, runtime, 'P0001')
+    await client.query('RESET SESSION AUTHORIZATION')
+    await client.query('REVOKE SELECT (created_at) ON communities FROM cec_catalog_probe')
+    await client.query('SET SESSION AUTHORIZATION cec_catalog_probe')
+    const runtimeResults = await client.query(runtime) as unknown as Array<{ rows: Array<{ login: string; visible_rows: string }> }>
+    assert.equal(runtimeResults.at(-1)?.rows[0].login, 'cec_catalog_probe')
+    assert.equal(runtimeResults.at(-1)?.rows[0].visible_rows, '2')
     const visible = await client.query('SELECT slug FROM communities ORDER BY slug')
     assert.deepEqual(visible.rows.map(row => row.slug), ['alpha', 'beta'])
     await expectSqlError(client, 'SELECT created_at FROM communities', '42501')
