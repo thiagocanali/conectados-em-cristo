@@ -56,6 +56,28 @@ after(async () => {
   await pool.end()
 })
 
+test('migration runner refuses existing catalog without baseline history', async () => {
+  const existing = await pool.query("SELECT version FROM schema_migrations WHERE version = '0001_create_communities'")
+  assert.equal(existing.rowCount, 1)
+  const initialHistory = await pool.query('SELECT count(*)::int AS count FROM schema_migrations')
+  await pool.query("DELETE FROM schema_migrations WHERE version = '0001_create_communities'")
+  await pool.query("INSERT INTO schema_migrations(version) VALUES ('9999_unrelated_history')")
+  try {
+    await assert.rejects(
+      applyMigrations(pool),
+      /Existing communities schema has no migration history/
+    )
+    const history = await pool.query("SELECT count(*)::int AS count FROM schema_migrations")
+    // Replacing the baseline with unrelated history must not mutate the other versions.
+    assert.equal(history.rows[0].count, initialHistory.rows[0].count)
+    const catalog = await pool.query("SELECT to_regclass('public.communities') AS name")
+    assert.equal(catalog.rows[0].name, 'communities')
+  } finally {
+    await pool.query("DELETE FROM schema_migrations WHERE version = '9999_unrelated_history'")
+    await pool.query("INSERT INTO schema_migrations (version) VALUES ('0001_create_communities') ON CONFLICT DO NOTHING")
+  }
+})
+
 // Keep identity checks in this runner: two destructive suites must not reset
 // the same database concurrently. Every identity fixture/role/policy rolls back.
 async function withIdentityTransaction(run: (client: PoolClient) => Promise<void>) {
@@ -78,6 +100,53 @@ async function expectSqlError(client: PoolClient, sql: string, code: string) {
     await client.query('RELEASE SAVEPOINT expected_error')
   }
 }
+
+test('Neon catalog deployment restricts a non-owner reader and removes legacy column grants', async () => {
+  await withIdentityTransaction(async client => {
+    const sql = await readFile(new URL('../deployment/0002_neon_catalog_security.sql', import.meta.url), 'utf8')
+    const verify = await readFile(new URL('../deployment/verify-neon-catalog-security.sql', import.meta.url), 'utf8')
+    const runtime = (await readFile(new URL('../deployment/verify-neon-catalog-runtime.sql', import.meta.url), 'utf8'))
+      .replace(/^(?:BEGIN READ ONLY|COMMIT);\r?$/gm, '')
+    const migrationBody = sql.replace(/^(?:BEGIN|COMMIT);\r?$/gm, '')
+
+    await client.query('CREATE ROLE cec_catalog_reader NOLOGIN NOINHERIT')
+    await client.query('CREATE ROLE cec_catalog_probe LOGIN NOSUPERUSER NOBYPASSRLS')
+    await client.query('GRANT cec_catalog_reader TO cec_catalog_probe')
+    await client.query('GRANT SELECT (created_at), UPDATE (name), REFERENCES (id) ON communities TO cec_catalog_reader')
+    await client.query('GRANT SELECT (updated_at), INSERT (slug) ON communities TO PUBLIC')
+    await client.query("CREATE POLICY unexpected_read ON communities FOR SELECT TO PUBLIC USING (true)")
+    await client.query('SAVEPOINT before_migration')
+    await assert.rejects(client.query(migrationBody), /Unexpected permissive catalog reader policy/)
+    await client.query('ROLLBACK TO SAVEPOINT before_migration')
+    assert.equal((await client.query("SELECT has_column_privilege('cec_catalog_reader', 'communities', 'name', 'UPDATE') AS allowed")).rows[0].allowed, true)
+    await client.query('DROP POLICY unexpected_read ON communities')
+
+    await client.query(migrationBody)
+    await client.query(migrationBody)
+    const audit = (await client.query(verify)).rows[0]
+    assert.deepEqual(Object.entries(audit).filter(([, result]) => result !== true), [])
+
+    await expectSqlError(client, runtime, 'P0001')
+    await client.query('GRANT SELECT (created_at) ON communities TO cec_catalog_probe')
+    await client.query('SET SESSION AUTHORIZATION cec_catalog_probe')
+    await expectSqlError(client, runtime, 'P0001')
+    await client.query('RESET SESSION AUTHORIZATION')
+    await client.query('REVOKE SELECT (created_at) ON communities FROM cec_catalog_probe')
+    await client.query('SET SESSION AUTHORIZATION cec_catalog_probe')
+    const runtimeResults = await client.query(runtime) as unknown as Array<{ rows: Array<{ login: string; visible_rows: string }> }>
+    assert.equal(runtimeResults.at(-1)?.rows[0].login, 'cec_catalog_probe')
+    assert.equal(runtimeResults.at(-1)?.rows[0].visible_rows, '2')
+    const visible = await client.query('SELECT slug FROM communities ORDER BY slug')
+    assert.deepEqual(visible.rows.map(row => row.slug), ['alpha', 'beta'])
+    await expectSqlError(client, 'SELECT created_at FROM communities', '42501')
+    await expectSqlError(client, "UPDATE communities SET name = 'Changed'", '42501')
+    await expectSqlError(client, "INSERT INTO communities (slug) VALUES ('blocked')", '42501')
+    await expectSqlError(client, 'DELETE FROM communities', '42501')
+    await client.query('RESET SESSION AUTHORIZATION')
+  })
+  const state = await pool.query("SELECT to_regrole('cec_catalog_reader') AS reader, relrowsecurity FROM pg_class WHERE oid = 'communities'::regclass")
+  assert.deepEqual(state.rows, [{ reader: null, relrowsecurity: false }])
+})
 
 async function prepareIdentityReader(client: PoolClient) {
   // Supabase role names, without credentials or Supabase services. All changes
