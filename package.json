@@ -73,6 +73,6 @@
     "node": "^22 || ^24 || ^26"
   },
   "overrides": {
-    "cross-spawn": "^7.1.0"
+    "cross-spawn": "7.1.2"
   }
 }
