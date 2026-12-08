@@ -193,7 +193,7 @@ test('Neon catalog deployment restricts a non-owner reader and removes legacy co
 test('staging reader NOINHERIT reconciliation is guarded, idempotent and transactional', async () => {
   await withIdentityTransaction(async client => {
     const sql = await readFile(new URL('../deployment/reconcile-neon-catalog-reader-inherit.sql', import.meta.url), 'utf8')
-    const migrationBody = sql.replace(/^(?:BEGIN|COMMIT);\\r?$/gm, '')
+    const migrationBody = sql.replace(/^(?:BEGIN|COMMIT);\r?$/gm, '')
     await client.query('CREATE ROLE cec_catalog_reader NOLOGIN INHERIT')
     const before = await client.query("SELECT rolinherit FROM pg_roles WHERE rolname = 'cec_catalog_reader'")
     assert.equal(before.rows[0].rolinherit, true)
