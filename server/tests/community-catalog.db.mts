@@ -101,6 +101,48 @@ async function expectSqlError(client: PoolClient, sql: string, code: string) {
   }
 }
 
+test('Neon catalog deployment rejects unsafe pre-existing reader roles without changing grants', async () => {
+  await withIdentityTransaction(async client => {
+    const sql = await readFile(new URL('../deployment/0002_neon_catalog_security.sql', import.meta.url), 'utf8')
+    const migrationBody = sql.replace(/^(?:BEGIN|COMMIT);\r?$/gm, '')
+    const cases = [
+      ['LOGIN', 'ALTER ROLE cec_catalog_reader LOGIN', /Unsafe cec_catalog_reader role configuration/],
+      ['SUPERUSER', 'ALTER ROLE cec_catalog_reader SUPERUSER', /Unsafe cec_catalog_reader role configuration/],
+      ['CREATEDB', 'ALTER ROLE cec_catalog_reader CREATEDB', /Unsafe cec_catalog_reader role configuration/],
+      ['CREATEROLE', 'ALTER ROLE cec_catalog_reader CREATEROLE', /Unsafe cec_catalog_reader role configuration/],
+      ['REPLICATION', 'ALTER ROLE cec_catalog_reader REPLICATION', /Unsafe cec_catalog_reader role configuration/],
+      ['BYPASSRLS', 'ALTER ROLE cec_catalog_reader BYPASSRLS', /Unsafe cec_catalog_reader role configuration/],
+      ['INHERIT', 'ALTER ROLE cec_catalog_reader INHERIT', /Unsafe cec_catalog_reader role configuration/],
+      ['membership', 'GRANT cec_catalog_parent_probe TO cec_catalog_reader', /Catalog reader must neither belong to other roles nor own communities/],
+      ['ownership', 'ALTER TABLE public.communities OWNER TO cec_catalog_reader', /Catalog reader must neither belong to other roles nor own communities/]
+    ] as const
+
+    await client.query('CREATE ROLE cec_catalog_parent_probe NOLOGIN')
+    await client.query('CREATE ROLE cec_catalog_reader NOLOGIN NOINHERIT')
+    // A rejection must not revoke previous grants or partially enable RLS.
+    await client.query('GRANT SELECT (created_at) ON communities TO cec_catalog_reader')
+    for (const [label, setup, message] of cases) {
+      await client.query('SAVEPOINT unsafe_role_case')
+      try {
+        await client.query(setup)
+        await client.query('SAVEPOINT before_unsafe_migration')
+        await assert.rejects(client.query(migrationBody), { code: 'P0001', message }, label)
+        await client.query('ROLLBACK TO SAVEPOINT before_unsafe_migration')
+        const state = await client.query(`SELECT
+          has_column_privilege('cec_catalog_reader', 'communities', 'created_at', 'SELECT') AS legacy_grant,
+          relrowsecurity, relforcerowsecurity
+          FROM pg_class WHERE oid = 'communities'::regclass`)
+        assert.deepEqual(state.rows, [{ legacy_grant: true, relrowsecurity: false, relforcerowsecurity: false }], label)
+      } finally {
+        await client.query('ROLLBACK TO SAVEPOINT unsafe_role_case')
+        await client.query('RELEASE SAVEPOINT unsafe_role_case')
+      }
+    }
+  })
+  const roles = await pool.query("SELECT rolname FROM pg_roles WHERE rolname IN ('cec_catalog_reader', 'cec_catalog_parent_probe')")
+  assert.deepEqual(roles.rows, [])
+})
+
 test('Neon catalog deployment restricts a non-owner reader and removes legacy column grants', async () => {
   await withIdentityTransaction(async client => {
     const sql = await readFile(new URL('../deployment/0002_neon_catalog_security.sql', import.meta.url), 'utf8')
