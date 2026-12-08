@@ -190,6 +190,36 @@ test('Neon catalog deployment restricts a non-owner reader and removes legacy co
   assert.deepEqual(state.rows, [{ reader: null, relrowsecurity: false }])
 })
 
+test('staging reader NOINHERIT reconciliation is guarded, idempotent and transactional', async () => {
+  await withIdentityTransaction(async client => {
+    const sql = await readFile(new URL('../deployment/reconcile-neon-catalog-reader-inherit.sql', import.meta.url), 'utf8')
+    const migrationBody = sql.replace(/^(?:BEGIN|COMMIT);\\r?$/gm, '')
+    await client.query('CREATE ROLE cec_catalog_reader NOLOGIN INHERIT')
+    const before = await client.query("SELECT rolinherit FROM pg_roles WHERE rolname = 'cec_catalog_reader'")
+    assert.equal(before.rows[0].rolinherit, true)
+
+    // A pre-existing LOGIN role must be rejected before changing its inheritance.
+    await client.query('SAVEPOINT unsafe_login')
+    await client.query('ALTER ROLE cec_catalog_reader LOGIN')
+    await client.query('SAVEPOINT before_unsafe_reconciliation')
+    await assert.rejects(client.query(migrationBody), /Catalog reader absent or has unsafe attributes/)
+    await client.query('ROLLBACK TO SAVEPOINT before_unsafe_reconciliation')
+    await client.query('RELEASE SAVEPOINT before_unsafe_reconciliation')
+    await client.query('ROLLBACK TO SAVEPOINT unsafe_login')
+    await client.query('RELEASE SAVEPOINT unsafe_login')
+    const unchanged = await client.query("SELECT rolinherit, rolcanlogin FROM pg_roles WHERE rolname = 'cec_catalog_reader'")
+    assert.deepEqual(unchanged.rows, [{ rolinherit: true, rolcanlogin: false }])
+
+    // Only the restricted NOLOGIN reader is reconciled. Repeating is a no-op.
+    await client.query(migrationBody)
+    await client.query(migrationBody)
+    const after = await client.query("SELECT rolinherit, rolcanlogin FROM pg_roles WHERE rolname = 'cec_catalog_reader'")
+    assert.deepEqual(after.rows, [{ rolinherit: false, rolcanlogin: false }])
+  })
+  const rolledBack = await pool.query("SELECT to_regrole('cec_catalog_reader') AS reader")
+  assert.deepEqual(rolledBack.rows, [{ reader: null }])
+})
+
 async function prepareIdentityReader(client: PoolClient) {
   // Supabase role names, without credentials or Supabase services. All changes
   // live inside the surrounding transaction on the guarded local test DB.
