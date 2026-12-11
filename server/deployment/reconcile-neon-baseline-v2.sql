@@ -2,28 +2,89 @@
 BEGIN;
 SELECT pg_advisory_xact_lock(19088743, 20261111);
 CREATE TABLE IF NOT EXISTS public.schema_migrations(version TEXT PRIMARY KEY,applied_at TIMESTAMPTZ NOT NULL DEFAULT now());
+SET LOCAL search_path = pg_catalog, pg_temp;
+LOCK TABLE public.communities IN ACCESS SHARE MODE;
+
+-- Mirror migration 0001 in the temporary schema. PostgreSQL resolves and
+-- deparses both contracts on the same server, including casts and collations.
+CREATE TEMP TABLE communities (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug VARCHAR(80) NOT NULL UNIQUE,
+  name VARCHAR(100) NOT NULL,
+  category VARCHAR(60) NOT NULL,
+  description VARCHAR(300) NOT NULL DEFAULT '',
+  rules_summary VARCHAR(1200) NOT NULL DEFAULT '',
+  status VARCHAR(16) NOT NULL DEFAULT 'draft',
+  catalog_visibility VARCHAR(16) NOT NULL DEFAULT 'unlisted',
+  join_mode VARCHAR(16) NOT NULL DEFAULT 'approval',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT communities_slug_format
+    CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  CONSTRAINT communities_name_not_blank
+    CHECK (char_length(btrim(name)) > 0 AND name = btrim(name)),
+  CONSTRAINT communities_category_not_blank
+    CHECK (char_length(btrim(category)) > 0 AND category = btrim(category)),
+  CONSTRAINT communities_status_valid
+    CHECK (status IN ('draft', 'active', 'paused', 'archived')),
+  CONSTRAINT communities_catalog_visibility_valid
+    CHECK (catalog_visibility IN ('listed', 'unlisted')),
+  CONSTRAINT communities_join_mode_valid
+    CHECK (join_mode IN ('open', 'approval'))
+) ON COMMIT DROP;
+
+CREATE INDEX communities_public_catalog_order_idx
+  ON pg_temp.communities (name COLLATE "C", id)
+  WHERE status = 'active' AND catalog_visibility = 'listed';
+
 DO $body$
-DECLARE cols text[]; cons text[]; idx text[];
+DECLARE
+  relation_id regclass;
+  expected jsonb;
+  actual jsonb;
+  component text;
 BEGIN
- SELECT array_agg(column_name ORDER BY ordinal_position) INTO cols FROM information_schema.columns WHERE table_schema='public' AND table_name='communities';
- IF cols IS DISTINCT FROM ARRAY['id','slug','name','category','description','rules_summary','status','catalog_visibility','join_mode','created_at','updated_at']::text[] THEN RAISE EXCEPTION 'Unexpected community columns/order: %',cols; END IF;
- IF EXISTS (
-  SELECT 1 FROM (VALUES
-   ('id','uuid','gen_random_uuid()'),('slug','character varying(80)',NULL),('name','character varying(100)',NULL),('category','character varying(60)',NULL),
-   ('description','character varying(300)',$q$''::character varying$q$),('rules_summary','character varying(1200)',$q$''::character varying$q$),
-   ('status','character varying(16)',$q$'draft'::character varying$q$),('catalog_visibility','character varying(16)',$q$'unlisted'::character varying$q$),
-   ('join_mode','character varying(16)',$q$'approval'::character varying$q$),('created_at','timestamp with time zone','now()'),('updated_at','timestamp with time zone','now()')
-  ) e(n,t,d)
-  LEFT JOIN LATERAL (SELECT format_type(a.atttypid,a.atttypmod) t,pg_get_expr(ad.adbin,ad.adrelid) d FROM pg_attribute a LEFT JOIN pg_attrdef ad ON ad.adrelid=a.attrelid AND ad.adnum=a.attnum WHERE a.attrelid='public.communities'::regclass AND a.attname=e.n AND a.attnum>0 AND NOT a.attisdropped) a ON true
-  WHERE a.t IS DISTINCT FROM e.t OR a.d IS DISTINCT FROM e.d
- ) THEN RAISE EXCEPTION 'Column type/default drift'; END IF;
- SELECT array_agg(conname ORDER BY conname) INTO cons FROM pg_constraint WHERE conrelid='public.communities'::regclass;
- IF cons IS DISTINCT FROM ARRAY['communities_catalog_visibility_valid','communities_category_not_blank','communities_join_mode_valid','communities_name_not_blank','communities_pkey','communities_slug_format','communities_slug_key','communities_status_valid']::text[] THEN RAISE EXCEPTION 'Constraint set mismatch: %',cons; END IF;
- IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communities'::regclass AND conname='communities_pkey' AND pg_get_constraintdef(oid)='PRIMARY KEY (id)') OR NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communities'::regclass AND conname='communities_slug_key' AND pg_get_constraintdef(oid)='UNIQUE (slug)') THEN RAISE EXCEPTION 'Key definition mismatch'; END IF;
- IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communities'::regclass AND conname='communities_slug_format' AND pg_get_constraintdef(oid) LIKE '%^[a-z0-9]+(-[a-z0-9]+)*$%') OR NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communities'::regclass AND conname='communities_name_not_blank' AND pg_get_constraintdef(oid) LIKE '%char_length(btrim%name%') OR NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communities'::regclass AND conname='communities_category_not_blank' AND pg_get_constraintdef(oid) LIKE '%char_length(btrim%category%') OR NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communities'::regclass AND conname='communities_status_valid' AND pg_get_constraintdef(oid) LIKE '%draft%active%paused%archived%') OR NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communities'::regclass AND conname='communities_catalog_visibility_valid' AND pg_get_constraintdef(oid) LIKE '%listed%unlisted%') OR NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communities'::regclass AND conname='communities_join_mode_valid' AND pg_get_constraintdef(oid) LIKE '%open%approval%') THEN RAISE EXCEPTION 'Check constraint definition mismatch'; END IF;
- SELECT array_agg(indexname ORDER BY indexname) INTO idx FROM pg_indexes WHERE schemaname='public' AND tablename='communities';
- IF idx IS DISTINCT FROM ARRAY['communities_pkey','communities_public_catalog_order_idx','communities_slug_key']::text[] OR NOT EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='communities_public_catalog_order_idx' AND indexdef LIKE '%(name COLLATE "C", id)%' AND indexdef LIKE '%status)%active%' AND indexdef LIKE '%catalog_visibility)%listed%') THEN RAISE EXCEPTION 'Index definition mismatch: %',idx; END IF;
- IF EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='schema_migrations') AND EXISTS(SELECT 1 FROM public.schema_migrations) THEN RAISE EXCEPTION 'Migration history is not empty'; END IF;
+  FOREACH relation_id IN ARRAY ARRAY['pg_temp.communities'::regclass, 'public.communities'::regclass]
+  LOOP
+    SELECT jsonb_build_object(
+      'columns', (
+        SELECT jsonb_agg(jsonb_build_array(a.attname, a.atttypid, a.atttypmod,
+                 a.attnotnull, a.attcollation, a.attidentity, a.attgenerated,
+                 pg_get_expr(d.adbin, d.adrelid)) ORDER BY a.attnum)
+        FROM pg_attribute a
+        LEFT JOIN pg_attrdef d ON (d.adrelid, d.adnum) = (a.attrelid, a.attnum)
+        WHERE a.attrelid = relation_id AND a.attnum > 0 AND NOT a.attisdropped
+      ),
+      'constraints', (
+        SELECT jsonb_object_agg(c.conname, jsonb_build_array(
+                 pg_get_constraintdef(c.oid), c.convalidated))
+        FROM pg_constraint c WHERE c.conrelid = relation_id
+      ),
+      'indexes', (
+        SELECT jsonb_object_agg(idx.relname, jsonb_build_array(
+                 idx.relam, i.indisunique, i.indisprimary, i.indisvalid, i.indisready,
+                 i.indislive, i.indnkeyatts, i.indclass, i.indcollation, i.indoption,
+                 (SELECT jsonb_agg(pg_get_indexdef(idx.oid, pos, false) ORDER BY pos)
+                  FROM generate_series(1, i.indnatts) pos),
+                 pg_get_expr(i.indpred, i.indrelid)))
+        FROM pg_index i JOIN pg_class idx ON idx.oid = i.indexrelid
+        WHERE i.indrelid = relation_id
+      )
+    ) INTO actual;
+    IF expected IS NULL THEN
+      expected := actual;
+    ELSE
+      FOREACH component IN ARRAY ARRAY['columns', 'constraints', 'indexes'] LOOP
+        IF actual -> component IS DISTINCT FROM expected -> component THEN
+          RAISE EXCEPTION 'Baseline mismatch in communities %', component;
+        END IF;
+      END LOOP;
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM public.schema_migrations) THEN
+    RAISE EXCEPTION 'Migration history is not empty';
+  END IF;
 END $body$;
 INSERT INTO public.schema_migrations(version) VALUES('0001_create_communities');
 COMMIT;
