@@ -14,11 +14,14 @@ O Conectados em Cristo ajuda pessoas e comunidades cristãs a conhecer Jesus pel
 
 | Rota | O que oferece |
 | --- | --- |
+| `/evangelho` | introdução à pessoa de Jesus, à cruz, à ressurreição e à graça. |
 | `/estudos` | quatro guias originais dos Evangelhos, com filtro por tema. |
 | `/estudos/:slug` | leitura referenciada, contexto, três perguntas e uma prática para a semana; [folha completa](docs/participant-study-sheet.md) para baixar em texto ou imprimir e levar ao encontro. |
 | `/caminhada` | sequência inicial de quatro encontros, propostas entre encontros e kit completo para download; a duração escolhida é mantida nos roteiros. |
 | `/em-comunidade` | roteiro de 30, 45 ou 60 minutos, preparação/contexto bíblico, condução por etapas, link compartilhável, download em texto e impressão completa. O link preserva estudo e duração. |
 | `/igrejas` | orientação para usar os materiais com a comunidade local. |
+
+As rotas da interface usam hash. Por exemplo, [O que é o Evangelho?](https://conectados-em-cristo.vercel.app/#/evangelho) abre em `/#/evangelho`.
 
 Essa jornada é pública e não exige cadastro. Não grava histórico pessoal nem coleta participantes, relatos ou notas. As passagens são referências para ler na própria Bíblia ou em um site externo; os textos de apoio são originais. Veja os [critérios editoriais](docs/product/editorial-guidelines.md).
 
@@ -106,7 +109,7 @@ O banco começa vazio; ainda não existe endpoint administrativo para cadastrar 
 
 ## Antes de participação online com dados reais
 
-O produto precisará, no mínimo, de decisões aprovadas sobre escopo e arquitetura, autenticação segura, backend e persistência, autorização por usuário, privacidade e LGPD, moderação operacional, backups, observabilidade, testes automatizados e processos de resposta a incidentes. O catálogo público foi conectado ao Supabase gratuito em São Paulo em produção, com RLS, papel exclusivo de leitura e TLS validado; o acesso remoto das previews foi revogado. Veja [estado e verificações da integração](docs/operations/vercel-supabase-readiness.md). Nenhuma credencial deve ser gravada no repositório.
+O produto precisará, no mínimo, de decisões aprovadas sobre escopo e arquitetura, autenticação segura, backend e persistência, autorização por usuário, privacidade e LGPD, moderação operacional, backups, observabilidade, testes automatizados e processos de resposta a incidentes. O [registro de produção de 13/11](docs/operations/production-catalog.md) documenta o catálogo no Supabase. O [plano e histórico da migração para Neon](docs/operations/neon-migration.md) registra o provisionamento e a validação isolada. Esses registros não confirmam a troca do banco da aplicação em produção. Consulte a operação responsável antes de assumir qual provedor está ativo. Nenhuma credencial deve ser gravada no repositório.
 
 ## Documentação
 
