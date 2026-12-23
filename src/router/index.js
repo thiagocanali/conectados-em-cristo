@@ -11,6 +11,7 @@ import PerfilPage from '@/views/PerfilPage.vue'
 import DescobertaPage from '@/views/DescobertaPage.vue'
 import SalvosPage from '@/views/SalvosPage.vue'
 import PrayerRequestsPage from '../views/PrayerRequestsPage.vue'
+import GospelPage from '../views/GospelPage.vue'
 import StudiesPage from '../views/StudiesPage.vue'
 import StudyPage from '../views/StudyPage.vue'
 import GroupGuidePage from '../views/GroupGuidePage.vue'
@@ -22,6 +23,7 @@ import { createDemoAuthGuard } from './demoAuthGuard.mjs'
 
 const routes = [
   { path: '/', component: HomePage },
+  { path: '/evangelho', component: GospelPage },
   { path: '/estudos', component: StudiesPage },
   { path: '/estudos/:slug', component: StudyPage },
   { path: '/caminhada', component: LearningPathPage },
