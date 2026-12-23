@@ -23,4 +23,4 @@ Quatro guias dos Evangelhos com referência, contexto, perguntas e prática; rot
 ## Próximos passos
 Validar os materiais com lideranças e grupos piloto; estabelecer revisão editorial identificada; preparar identidade, autorização e moderação para participação online curada. Testes de dons/personalidade e compatibilidade são recursos legados experimentais, não o núcleo.
 
-Referências: [ADR-0008](../decisions/0008-christ-centered-learning.md), [MVP](mvp.md), [critérios editoriais](editorial-guidelines.md), [contexto atual](../../PROJECT_CONTEXT.md).
+Referências: [ADR-0008](../decisions/0008-christ-centered-learning.md), [MVP](mvp.md), [critérios editoriais](editorial-guidelines.md), [contexto atual](../PROJECT_CONTEXT.md).

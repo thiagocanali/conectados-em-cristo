@@ -2,7 +2,7 @@
 
 ## Entrega incremental — 2026-11-12: folha do participante
 
-Os estudos públicos oferecem exportação TXT e impressão integral a partir de qualquer etapa. O conteúdo usa os mesmos dados dos guias existentes, sem respostas pessoais, cadastro ou persistência. A folha orienta usar a própria Bíblia; não inclui a tradução integral nem promete tornar o site disponível offline. Cenário Playwright cobre o arquivo baixado, impressão nas três etapas e recuperação de falha de download. Veja [escopo e uso](docs/participant-study-sheet.md).
+Os estudos públicos oferecem exportação TXT e impressão integral a partir de qualquer etapa. O conteúdo usa os mesmos dados dos guias existentes, sem respostas pessoais, cadastro ou persistência. A folha orienta usar a própria Bíblia; não inclui a tradução integral nem promete tornar o site disponível offline. Cenário Playwright cobre o arquivo baixado, impressão nas três etapas e recuperação de falha de download. Veja [escopo e uso](../participant-study-sheet.md).
 
 ## Revisão incremental — 2026-11-11
 

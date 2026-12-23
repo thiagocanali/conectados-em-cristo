@@ -136,7 +136,7 @@
 
 **Decisão:** utilizar autenticação gerenciada, evitando implementar hashing, recuperação e ciclo de vida de credenciais próprios sem necessidade. A API será a autoridade para validar identidade, sessão, estado da conta e autorização em cada operação.
 
-**Avaliação preliminar concluída em 2026-11-07:** [docs/security/auth-provider-evaluation.md](docs/security/auth-provider-evaluation.md). Shortlist gerenciada: Supabase Auth e Clerk. Supabase Auth é o primeiro candidato técnico, sobretudo se D-13 também escolher Supabase Postgres; Clerk é alternativa dedicada com SDK Fastify e UI pronta, mas MFA requer Pro. Better Auth é open source/self-hosted e exigiria reavaliar a estratégia gerenciada.
+**Avaliação preliminar concluída em 2026-11-07:** [docs/security/auth-provider-evaluation.md](../security/auth-provider-evaluation.md). Shortlist gerenciada: Supabase Auth e Clerk. Supabase Auth é o primeiro candidato técnico, sobretudo se D-13 também escolher Supabase Postgres; Clerk é alternativa dedicada com SDK Fastify e UI pronta, mas MFA requer Pro. Better Auth é open source/self-hosted e exigiria reavaliar a estratégia gerenciada.
 
 **Limites:** ainda não há seleção final. Região, DPA, SMTP, cookies/PKCE, MFA operacional, exportação, exclusão, suporte, orçamento e capacidade de resposta a incidentes precisam de validação. Priorizar cookies HttpOnly, Secure e SameSite, com proteção CSRF/CORS adequada ao fluxo escolhido. Não integrar nem provisionar serviço nesta etapa.
 
@@ -168,7 +168,7 @@
 
 ### ADR-0007 — Fronteira interna de identidade
 
-**Direção de modelagem aceita em 2026-11-07; implementação pendente.** Conta interna com UUID próprio; identidades externas mapeadas por `(provider, subject)`; perfil separado de autenticação; sem merge automático por e-mail. A API valida o token e resolve a conta interna antes da autorização. Esquema e migrations dependem da seleção do provedor e revisão F-05/F-06. Ver [ADR-0007](docs/decisions/0007-internal-identity-boundary.md) e [identity-boundary.md](docs/security/identity-boundary.md).
+**Direção de modelagem aceita em 2026-11-07; implementação pendente.** Conta interna com UUID próprio; identidades externas mapeadas por `(provider, subject)`; perfil separado de autenticação; sem merge automático por e-mail. A API valida o token e resolve a conta interna antes da autorização. Esquema e migrations dependem da seleção do provedor e revisão F-05/F-06. Ver [ADR-0007](0007-internal-identity-boundary.md) e [identity-boundary.md](../security/identity-boundary.md).
 
 ## 7. Operação e segurança
 
@@ -1438,4 +1438,4 @@ Adotar **uma reação positiva “Apoiar” por membro/publicação, removível 
 
 ### D-14 — Gate de seleção do provedor
 
-Em 2026-11-08 foi criado o checklist de gates em [D-14 auth-provider-decision-gate.md](docs/security/auth-provider-decision-gate.md). A shortlist continua Supabase Auth e Clerk. A seleção permanece bloqueada até resolver região, LGPD/DPA, sessão, CSRF/CORS, e-mail, MFA de equipe, 18+, portabilidade, exclusão, incidentes, orçamento, suporte e prova técnica. Better Auth continua fora da prova enquanto a estratégia gerenciada estiver vigente.
+Em 2026-11-08 foi criado o checklist de gates em [D-14 auth-provider-decision-gate.md](../security/auth-provider-decision-gate.md). A shortlist continua Supabase Auth e Clerk. A seleção permanece bloqueada até resolver região, LGPD/DPA, sessão, CSRF/CORS, e-mail, MFA de equipe, 18+, portabilidade, exclusão, incidentes, orçamento, suporte e prova técnica. Better Auth continua fora da prova enquanto a estratégia gerenciada estiver vigente.

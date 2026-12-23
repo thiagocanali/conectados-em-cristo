@@ -4,7 +4,7 @@
 
 ## 1. Identidade do produto
 
-Entrega de 2026-11-12: os estudos agora oferecem uma [folha completa para participantes](docs/participant-study-sheet.md), baixável em TXT e imprimível a partir de qualquer etapa, sem cadastro ou coleta de respostas. A leitura bíblica sem conexão depende da Bíblia de cada participante.
+Entrega de 2026-11-12: os estudos agora oferecem uma [folha completa para participantes](participant-study-sheet.md), baixável em TXT e imprimível a partir de qualquer etapa, sem cadastro ou coleta de respostas. A leitura bíblica sem conexão depende da Bíblia de cada participante.
 
 **Visão:** ajudar pessoas a conhecer e seguir Jesus Cristo, aprendendo pelas Escrituras e caminhando em comunidades cristãs que praticam amor, cuidado e serviço. Igrejas e pequenos grupos são parceiros centrais dessa experiência.
 
@@ -42,7 +42,7 @@ O repositório contém uma **jornada pública de estudos bíblicos e preparaçã
 ### Banco
 - PostgreSQL é a tecnologia aprovada.
 - Migrations versionadas cobrem comunidades e o baseline de `accounts`/`account_identities`, com RLS forçada e sem políticas de acesso por padrão nas tabelas de identidade.
-- Supabase de produção em São Paulo identificado em [production-catalog.md](docs/operations/production-catalog.md); catálogo somente leitura, com TLS validado e credenciais exclusivas de produção. Previews não têm acesso remoto.
+- Supabase de produção em São Paulo identificado em [production-catalog.md](operations/production-catalog.md); catálogo somente leitura, com TLS validado e credenciais exclusivas de produção. Previews não têm acesso remoto.
 - Não foi verificado nesta revisão que o baseline de identidade tenha sido aplicado remotamente. Perfis, memberships, blocos, conteúdo, oração e moderação persistentes continuam pendentes.
 
 ### Autenticação e identidade
@@ -202,7 +202,7 @@ Documentos históricos podem conter ideias antigas. Quando houver conflito, prev
 
 ## 10. Próxima ordem de execução
 
-1. Consolidar a validação isolada do baseline de identidade e reconciliar a documentação; ver [revisão de retomada](docs/operations/resumption-review-2026-11-21.md).
+1. Consolidar a validação isolada do baseline de identidade e reconciliar a documentação; ver [revisão de retomada](operations/resumption-review-2026-11-21.md).
 2. Revisar os gates de autenticação, ambiente isolado, credenciais específicas e ciclo de vida antes de conectar os adapters existentes.
 3. Integrar identidade confiável e consulta de conta às rotas protegidas com testes HTTP negativos; não reaproveitar o leitor público do catálogo para identidades.
 4. Integrar contexto confiável → política → rota. Validar revogação e isolamento entre contas.
