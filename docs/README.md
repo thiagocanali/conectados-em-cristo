@@ -16,6 +16,7 @@
 - [Análise de Lacunas de Produto](product/PRODUCT_GAP_ANALYSIS.md)
 - [Contrato público do catálogo de comunidades](product/community-catalog-public-contract.md)
 - [Guias bíblicos e roteiros de encontro](product/editorial-guidelines.md)
+- [Revisão editorial inicial da página do Evangelho](reviews/gospel-editorial-review-2026-12-27.md)
 - [MVP — Conectados em Cristo](product/mvp.md)
 - [Personas](product/personas.md)
 - [Requisitos de Produto — Conectados em Cristo](product/requirements.md)
