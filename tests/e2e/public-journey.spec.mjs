@@ -9,6 +9,26 @@ async function downloadedText(page, button) {
   return { filename: download.suggestedFilename(), text: await readFile(await download.path(), 'utf8') }
 }
 
+test('the Gospel introduction explains the core message and links every reading', async ({ page }) => {
+  await openRoute(page, '/evangelho')
+  await expect(page.getByRole('heading', { name: 'O que é o Evangelho?', exact: true })).toBeVisible()
+  await expect(page.locator('.learning-panel')).toHaveCount(5)
+  await expect(page.locator('.learning-header')).toContainText('morte pelos nossos pecados')
+  await expect(page.locator('.learning-panel').nth(2)).toContainText('ressurreição')
+  await expect(page.locator('.learning-panel').nth(3)).toContainText('não o resultado de obras')
+  const references = page.locator('a.learning-link[href*="biblegateway.com"]')
+  await expect(references).toHaveCount(10)
+  for (const link of await references.all()) {
+    await expect(link).toHaveAttribute('target', '_blank')
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    const url = new URL(await link.getAttribute('href'))
+    expect(url.searchParams.get('version')).toBe('ARC')
+    expect(url.searchParams.get('search')).toBeTruthy()
+  }
+  await page.getByRole('link', { name: 'Continuar com o convite de Jesus' }).click()
+  await expect(page.getByRole('heading', { name: 'O convite de Jesus', exact: true })).toBeVisible()
+}
+
 test('a visitor can move from the home to Scripture, questions, practice and a meeting', async ({ page }) => {
   await openRoute(page)
   await expect(page.locator('main')).toHaveCount(1)
@@ -25,7 +45,7 @@ test('a visitor can move from the home to Scripture, questions, practice and a m
   await page.getByRole('button', { name: 'Ir para a prática', exact: true }).click()
   await page.getByRole('link', { name: 'Preparar este estudo para um grupo', exact: true }).click()
   await expect(page.locator('#guide-study')).toHaveValue('o-convite-de-jesus')
-})
+}
 
 test('participants can download and print the complete study from any step', async ({ page }) => {
   await openRoute(page, '/estudos/o-convite-de-jesus')
