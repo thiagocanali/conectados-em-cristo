@@ -27,7 +27,7 @@ test('the Gospel introduction explains the core message and links every reading'
   }
   await page.getByRole('link', { name: 'Continuar com o convite de Jesus' }).click()
   await expect(page.getByRole('heading', { name: 'O convite de Jesus', exact: true })).toBeVisible()
-}
+})
 
 test('a visitor can move from the home to Scripture, questions, practice and a meeting', async ({ page }) => {
   await openRoute(page)
@@ -45,7 +45,7 @@ test('a visitor can move from the home to Scripture, questions, practice and a m
   await page.getByRole('button', { name: 'Ir para a prática', exact: true }).click()
   await page.getByRole('link', { name: 'Preparar este estudo para um grupo', exact: true }).click()
   await expect(page.locator('#guide-study')).toHaveValue('o-convite-de-jesus')
-}
+})
 
 test('participants can download and print the complete study from any step', async ({ page }) => {
   await openRoute(page, '/estudos/o-convite-de-jesus')
